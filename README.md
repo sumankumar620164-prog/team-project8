@@ -7,15 +7,7 @@ A basic Python pipeline project.
 - Python 3.11+
 - Docker (optional)
 
-## Setup
 
-Create virtual environment:
-
-python -m venv .venv
-
-Activate environment (Windows):
-
-.venv\Scripts\activate
 
 Install dependencies:
 
