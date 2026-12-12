@@ -21,11 +21,11 @@ python app/pipeline.py
 
 Build:
 
-docker build -t team-project9 .
+docker build -t team-project8 .
 
 Run:
 
-docker run --rm team-project9
+docker run --rm team-project8
 
 ## Team Role Allocation
 
