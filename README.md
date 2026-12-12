@@ -26,3 +26,14 @@ docker build -t team-project9 .
 Run:
 
 docker run --rm team-project9
+
+## Team Role Allocation
+
+| Role | Team Member |
+|---|---|
+| Loader | Preeti Kumari |
+| Checks | Preeti Kumari |
+| Warehouse | Suman Kumar |
+| Measures | Muhammed Umar Rizwan |
+| Dashboard | Pavan V Patil |
+| Report | Pavan V Patil |
