@@ -21,8 +21,19 @@ python app/pipeline.py
 
 Build:
 
-docker build -t team-project9 .
+docker build -t team-project8 .
 
 Run:
 
-docker run --rm team-project9
+docker run --rm team-project8
+
+## Team Role Allocation
+
+| Role | Team Member |
+|---|---|
+| Loader | Preeti Kumari |
+| Checks | Preeti Kumari |
+| Warehouse | Suman Kumar |
+| Measures | Muhammed Umar Rizwan |
+| Dashboard | Pavan V Patil |
+| Report | Pavan V Patil |
