@@ -33,7 +33,7 @@ docker run --rm team-project9
 |---|---|
 | Loader | Preeti Kumari |
 | Checks | Preeti Kumari |
-| Warehouse | Suman Kumar |
-| Measures | Muhammed Umar Rizwan |
+| Warehouse | Muhammed Umar Rizwan |
+| Measures | Suman Kumar |
 | Dashboard | Pavan V Patil |
 | Report | Pavan V Patil |
