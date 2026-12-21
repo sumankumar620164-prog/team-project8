@@ -99,6 +99,14 @@ FROM check_results
 WHERE reason_code IS NOT NULL
 """)
 
+con.execute("""
+    UPDATE run_log
+    SET rows_set_aside = (
+        SELECT COUNT(*)
+        FROM rejects r
+        WHERE r.source_file = run_log.source_file
+    )
+""")
 print("\nVALIDATION SUMMARY:")
 print(con.execute("""
     SELECT reason_code, COUNT(*)
