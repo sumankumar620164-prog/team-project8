@@ -1,4 +1,4 @@
-﻿# CivicPulse Phase 1 — Design Document (Tarang Broadband)
+﻿ # CivicPulse Phase 1 — Design Document (Tarang Broadband)
 
 ## Overview
 This design outlines the DuckDB tables, row-check reason codes, and basic rules for Tarang Broadband's service ticket analytics (November 2025 to October 2026).

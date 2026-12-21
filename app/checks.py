@@ -4,106 +4,122 @@ import duckdb
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_DIR / "civicpulse_loader.duckdb"
 
-con = duckdb.connect(str(DB_PATH), read_only=True)
+con = duckdb.connect(str(DB_PATH))
 
-print("\nISSUE TOP 20:")
-issues = con.execute("""
-    SELECT ISSUE, COUNT(*) AS total
-    FROM raw_tickets
-    GROUP BY ISSUE
-    ORDER BY total DESC
-    LIMIT 20
-""").fetchall()
-for row in issues:
-    print(row)
+# Create or extend rejects table without deleting old records.
+con.execute("""
+CREATE TABLE IF NOT EXISTS rejects (
+    source_file VARCHAR,
+    ticket_id VARCHAR,
+    reason_code VARCHAR,
+    reason_detail VARCHAR,
+    rejected_at TIMESTAMP
+)
+""")
 
-print("\nAREA TOP 20:")
-areas = con.execute("""
-    SELECT AREA, COUNT(*) AS total
-    FROM raw_tickets
-    GROUP BY AREA
-    ORDER BY total DESC
-    LIMIT 20
-""").fetchall()
-for row in areas:
-    print(row)
+existing = [
+    row[0] for row in con.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_name = 'rejects'"
+    ).fetchall()
+]
 
-print("\nMISSING VALUES:")
-missing = con.execute("""
+if "row_number" not in existing:
+    con.execute("ALTER TABLE rejects ADD COLUMN row_number BIGINT")
+
+if "raw_row_summary" not in existing:
+    con.execute("ALTER TABLE rejects ADD COLUMN raw_row_summary VARCHAR")
+
+# Prepare rows and identify validation failures.
+con.execute("DROP TABLE IF EXISTS check_results")
+
+con.execute("""
+CREATE TEMP TABLE check_results AS
+WITH parsed AS (
     SELECT
-        COUNT(*) FILTER (WHERE TICKET_ID IS NULL OR TRIM(TICKET_ID) = '') AS missing_ticket_id,
-        COUNT(*) FILTER (WHERE CREATED IS NULL OR TRIM(CREATED) = '') AS missing_created,
-        COUNT(*) FILTER (WHERE ISSUE IS NULL OR TRIM(ISSUE) = '') AS missing_issue,
-        COUNT(*) FILTER (WHERE AREA IS NULL OR TRIM(AREA) = '') AS missing_area
+        ROW_NUMBER() OVER (
+            PARTITION BY source_file ORDER BY TICKET_ID, CREATED, ISSUE
+        ) AS row_number,
+        *,
+        COALESCE(
+            TRY_CAST(CREATED AS TIMESTAMP),
+            TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M'),
+            TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M:%S')
+        ) AS created_dt,
+        COALESCE(
+            TRY_CAST(CLOSED AS TIMESTAMP),
+            TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M'),
+            TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M:%S')
+        ) AS closed_dt
     FROM raw_tickets
-""").fetchone()
-print(missing)
-print("\nDATE FORMAT VALIDATION:")
-
-date_check = con.execute("""
-    WITH parsed AS (
-        SELECT
-            CREATED,
-            CLOSED,
-            COALESCE(
-                TRY_CAST(CREATED AS TIMESTAMP),
-                TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M'),
-                TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M:%S')
-            ) AS created_dt,
-            COALESCE(
-                TRY_CAST(CLOSED AS TIMESTAMP),
-                TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M'),
-                TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M:%S')
-            ) AS closed_dt
-        FROM raw_tickets
-    )
-    SELECT
-        COUNT(*) FILTER (
-            WHERE CREATED IS NULL OR TRIM(CREATED) = ''
-               OR created_dt IS NULL
-        ) AS invalid_created,
-        COUNT(*) FILTER (
-            WHERE CLOSED IS NOT NULL AND TRIM(CLOSED) <> ''
-              AND closed_dt IS NULL
-        ) AS invalid_closed,
-        COUNT(*) FILTER (
-            WHERE created_dt IS NOT NULL
-              AND closed_dt IS NOT NULL
+),
+flagged AS (
+    SELECT *,
+        CASE
+            WHEN TICKET_ID IS NULL OR TRIM(TICKET_ID) = ''
+              OR CREATED IS NULL OR TRIM(CREATED) = ''
+              OR ISSUE IS NULL OR TRIM(ISSUE) = ''
+                THEN 'MISSING_REQUIRED_FIELD'
+            WHEN created_dt IS NULL
+              OR (CLOSED IS NOT NULL AND TRIM(CLOSED) <> ''
+                  AND closed_dt IS NULL)
+                THEN 'INVALID_TIMESTAMP'
+            WHEN closed_dt IS NOT NULL AND created_dt IS NOT NULL
               AND closed_dt < created_dt
-        ) AS closed_before_created
+                THEN 'CLOSED_BEFORE_CREATED'
+            WHEN UPPER(COALESCE(ISSUE, '')) LIKE '%TEST%'
+                THEN 'TEST_ROW'
+            WHEN UPPER(COALESCE(ISSUE, '')) LIKE '%INSTALL%'
+              OR UPPER(COALESCE(ISSUE, '')) LIKE '%BILLING%'
+                THEN 'OUT_OF_SCOPE_TICKET'
+            ELSE NULL
+        END AS reason_code
     FROM parsed
-""").fetchone()
+)
+SELECT * FROM flagged
+""")
 
-print("Invalid CREATED:", date_check[0])
-print("Invalid CLOSED:", date_check[1])
-print("Closed before created:", date_check[2])
+# Save rows that fail checks.
+con.execute("""
+INSERT INTO rejects (
+    source_file, ticket_id, reason_code,
+    reason_detail, rejected_at, row_number, raw_row_summary
+)
+SELECT
+    source_file,
+    TICKET_ID,
+    reason_code,
+    'Failed validation check',
+    CURRENT_TIMESTAMP,
+    row_number,
+    'ISSUE=' || COALESCE(ISSUE, '') ||
+    '; AREA=' || COALESCE(AREA, '') ||
+    '; STATE=' || COALESCE(STATE, '')
+FROM check_results
+WHERE reason_code IS NOT NULL
+""")
 
-print("\nSAMPLE CLOSED BEFORE CREATED:")
+print("\nVALIDATION SUMMARY:")
+print(con.execute("""
+    SELECT reason_code, COUNT(*)
+    FROM check_results
+    WHERE reason_code IS NOT NULL
+    GROUP BY reason_code
+    ORDER BY reason_code
+""").fetchall())
 
-sample = con.execute("""
-    WITH parsed AS (
-        SELECT
-            CREATED,
-            CLOSED,
-            COALESCE(
-                TRY_CAST(CREATED AS TIMESTAMP),
-                TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M'),
-                TRY_STRPTIME(CREATED, '%d-%m-%Y %H:%M:%S')
-            ) AS created_dt,
-            COALESCE(
-                TRY_CAST(CLOSED AS TIMESTAMP),
-                TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M'),
-                TRY_STRPTIME(CLOSED, '%d-%m-%Y %H:%M:%S')
-            ) AS closed_dt
-        FROM raw_tickets
-    )
-    SELECT CREATED, CLOSED
-    FROM parsed
-    WHERE created_dt IS NOT NULL
-      AND closed_dt IS NOT NULL
-      AND closed_dt < created_dt
-    LIMIT 10
-""").fetchdf()
+print("\nREJECTED ROWS BY FILE:")
+print(con.execute("""
+    SELECT source_file, COUNT(DISTINCT row_number)
+    FROM rejects
+    GROUP BY source_file
+    ORDER BY source_file
+""").fetchall())
 
-print(sample)
+print("\nTOTAL RAW ROWS:")
+print(con.execute("SELECT COUNT(*) FROM raw_tickets").fetchone()[0])
+
+print("\nTOTAL REJECT RECORDS:")
+print(con.execute("SELECT COUNT(*) FROM rejects").fetchone()[0])
+
 con.close()

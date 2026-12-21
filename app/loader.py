@@ -71,9 +71,17 @@ for file in csv_files:
         con.execute("BEGIN TRANSACTION")
 
         con.execute("""
-            INSERT INTO raw_tickets
-            SELECT * FROM monthly_df
-        """)
+    INSERT INTO raw_tickets (
+        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
+        source_file
+    )
+    SELECT
+        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
+        ?
+    FROM monthly_df
+""", [file.name])
 
         con.execute("""
             INSERT INTO run_log
