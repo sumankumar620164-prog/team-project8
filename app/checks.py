@@ -86,17 +86,24 @@ INSERT INTO rejects (
     reason_detail, rejected_at, row_number, raw_row_summary
 )
 SELECT
-    source_file,
-    TICKET_ID,
-    reason_code,
+    cr.source_file,
+    cr.TICKET_ID,
+    cr.reason_code,
     'Failed validation check',
     CURRENT_TIMESTAMP,
-    row_number,
-    'ISSUE=' || COALESCE(ISSUE, '') ||
-    '; AREA=' || COALESCE(AREA, '') ||
-    '; STATE=' || COALESCE(STATE, '')
-FROM check_results
-WHERE reason_code IS NOT NULL
+    cr.row_number,
+    'ISSUE=' || COALESCE(cr.ISSUE, '') ||
+    '; AREA=' || COALESCE(cr.AREA, '') ||
+    '; STATE=' || COALESCE(cr.STATE, '')
+FROM check_results cr
+WHERE cr.reason_code IS NOT NULL
+AND NOT EXISTS (
+    SELECT 1
+    FROM rejects r
+    WHERE r.source_file = cr.source_file
+      AND r.row_number = cr.row_number
+      AND r.reason_code = cr.reason_code
+);
 """)
 
 con.execute("""
