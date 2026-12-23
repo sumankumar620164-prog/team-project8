@@ -30,17 +30,34 @@ def calculate_measures(sla_hours=24):
         con.close()
 
    
-    df["CREATED"] = pd.to_datetime(
-    df["CREATED"],
-    errors="coerce",
-    dayfirst=True
-    )
+    def parse_dates(series):
+        text = series.astype("string").str.strip()
 
-    df["CLOSED"] = pd.to_datetime(
-    df["CLOSED"],
-    errors="coerce",
-    dayfirst=True
-   )
+        formats = [
+            "%Y-%m-%dT%H:%M:%S",
+            "%d-%m-%Y %H:%M",
+            "%d/%m/%y %I:%M %p"
+        ]
+
+        parsed = pd.Series(
+            pd.NaT,
+            index=series.index,
+            dtype="datetime64[ns]"
+        )
+
+        for fmt in formats:
+            missing = parsed.isna() & text.notna()
+
+            parsed.loc[missing] = pd.to_datetime(
+                text.loc[missing],
+                format=fmt,
+                errors="coerce"
+            )
+
+        return parsed
+
+    df["CREATED"] = parse_dates(df["CREATED"])
+    df["CLOSED"] = parse_dates(df["CLOSED"])   
 
     
     volume = df["TICKET_ID"].nunique()
