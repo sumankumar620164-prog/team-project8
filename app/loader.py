@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS raw_tickets (
     CUST_NAME VARCHAR,
     PHONE VARCHAR,
     CUST_ID VARCHAR,
-    PLAN VARCHAR
+    PLAN VARCHAR,
+    source_file VARCHAR
 )
 """)
 

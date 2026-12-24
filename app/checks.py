@@ -105,6 +105,7 @@ AND NOT EXISTS (
       AND r.row_number = cr.row_number
       AND r.reason_code = cr.reason_code
 )
+);
 """)
 
 con.execute("""
