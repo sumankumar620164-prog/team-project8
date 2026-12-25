@@ -37,3 +37,8 @@ docker run --rm team-project8
 | Measures | Suman Kumar |
 | Dashboard | Pavan V Patil |
 | Report | Pavan V Patil |
+
+# Live Dashboard
+## Explore the interactive CivicPulse Ticket Analytics Dashboard
+https://civicpulse-pavan7vp.streamlit.app
+
