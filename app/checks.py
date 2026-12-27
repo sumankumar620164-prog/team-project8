@@ -116,6 +116,11 @@ con.execute("""
         WHERE r.source_file = run_log.source_file
     )
 """)
+
+con.execute("""
+    UPDATE run_log
+    SET rows_loaded = rows_read - rows_set_aside
+""")
 print("\nVALIDATION SUMMARY:")
 print(con.execute("""
     SELECT reason_code, COUNT(*)
