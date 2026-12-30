@@ -41,3 +41,7 @@ docker run --rm team-project8
 
 # Dashboard URL
 https://civicpulse-pavan7vp.streamlit.app
+# Live Dashboard
+## Explore the interactive CivicPulse Ticket Analytics Dashboard
+https://civicpulse-pavan7vp.streamlit.app
+

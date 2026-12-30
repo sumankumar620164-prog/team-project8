@@ -80,6 +80,7 @@ SELECT * FROM flagged
 """)
 
 # Save rows that fail checks.
+# Save rejected rows without inserting duplicates.
 con.execute("""
 INSERT INTO rejects (
     source_file, ticket_id, reason_code,
@@ -103,6 +104,7 @@ AND NOT EXISTS (
     WHERE r.source_file = cr.source_file
       AND r.row_number = cr.row_number
       AND r.reason_code = cr.reason_code
+)
 );
 """)
 
