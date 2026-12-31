@@ -104,7 +104,6 @@ AND NOT EXISTS (
     WHERE r.source_file = cr.source_file
       AND r.row_number = cr.row_number
       AND r.reason_code = cr.reason_code
-)
 );
 """)
 

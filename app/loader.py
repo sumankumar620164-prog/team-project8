@@ -16,6 +16,13 @@ csv_files = sorted(
 )
 
 con = duckdb.connect(str(DB_PATH))
+
+# Only non-personal fields are stored in the database.
+expected_columns = [
+    "TICKET_ID", "CREATED", "CLOSED", "ISSUE",
+    "AREA", "STATE", "VIA", "CUST_ID", "PLAN"
+]
+
 con.execute("""
 CREATE TABLE IF NOT EXISTS raw_tickets (
     TICKET_ID VARCHAR,
@@ -25,19 +32,11 @@ CREATE TABLE IF NOT EXISTS raw_tickets (
     AREA VARCHAR,
     STATE VARCHAR,
     VIA VARCHAR,
-    CUST_NAME VARCHAR,
-    PHONE VARCHAR,
     CUST_ID VARCHAR,
     PLAN VARCHAR,
     source_file VARCHAR
 )
 """)
-
-expected_columns = [
-    "TICKET_ID", "CREATED", "CLOSED", "ISSUE",
-    "AREA", "STATE", "VIA", "CUST_NAME",
-    "PHONE", "CUST_ID", "PLAN"
-]
 
 con.execute("""
 CREATE TABLE IF NOT EXISTS run_log (
@@ -48,6 +47,7 @@ CREATE TABLE IF NOT EXISTS run_log (
     run_time TIMESTAMP
 )
 """)
+
 for file in csv_files:
     check_cursor = con.cursor()
     already_loaded = check_cursor.execute(
@@ -62,9 +62,19 @@ for file in csv_files:
 
     df = pd.read_csv(file, dtype=str)
 
-    if list(df.columns) != expected_columns:
-        print("Column mismatch, skipping:", file.name)
+    # Check that all required non-personal columns exist.
+    missing_columns = [
+        col for col in expected_columns if col not in df.columns
+    ]
+
+    if missing_columns:
+        print("Missing columns, skipping:", file.name, missing_columns)
         continue
+
+    rows_read = len(df)
+
+    # Keep only approved columns. Personal fields are excluded.
+    df = df[expected_columns]
 
     con.register("monthly_df", df)
 
@@ -72,31 +82,29 @@ for file in csv_files:
         con.execute("BEGIN TRANSACTION")
 
         con.execute("""
-    INSERT INTO raw_tickets (
-        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
-        source_file
-    )
-    SELECT
-        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
-        ?
-    FROM monthly_df
-""", [file.name])
+            INSERT INTO raw_tickets (
+                TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+                STATE, VIA, CUST_ID, PLAN, source_file
+            )
+            SELECT
+                TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+                STATE, VIA, CUST_ID, PLAN, ?
+            FROM monthly_df
+        """, [file.name])
 
         con.execute("""
             INSERT INTO run_log
             VALUES (?, ?, ?, ?, ?)
         """, [
             file.name,
-            len(df),
-            len(df),
+            rows_read,
+            rows_read,
             0,
             datetime.now()
         ])
 
         con.execute("COMMIT")
-        print("Loaded:", file.name, "Rows:", len(df))
+        print("Loaded:", file.name, "Rows:", rows_read)
 
     except Exception:
         con.execute("ROLLBACK")
@@ -106,7 +114,9 @@ for file in csv_files:
         con.unregister("monthly_df")
 
 print("Loading process finished.")
-print("Total database rows:",
-      con.execute("SELECT COUNT(*) FROM raw_tickets").fetchone()[0])
+print(
+    "Total database rows:",
+    con.execute("SELECT COUNT(*) FROM raw_tickets").fetchone()[0]
+)
 
 con.close()

@@ -1,7 +1,7 @@
 from pathlib import Path
 import duckdb
 
-DATA_DIR = Path(r"D:\mydocs\ISP\TB_tickets_Nov25_Oct26")
+DATA_DIR = Path(__file__).resolve().parent.parent.parent / "TB_tickets_Nov25_Oct26"
 DB_PATH = Path(__file__).resolve().parent.parent / "civicpulse.duckdb"
 
 def load_tickets(files=None, db_path=DB_PATH):
