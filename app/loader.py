@@ -54,7 +54,14 @@ for file in csv_files:
     ).fetchone()[0]
     check_cursor.close()
 
-        # Validate CSV structure before loading
+    if already_loaded:
+        print("Already loaded, skipping:", file.name)
+        continue
+
+    # Read CSV before validating its columns
+    df = pd.read_csv(file, dtype=str)
+
+    # Validate CSV structure before loading
     missing_columns = set(expected_columns) - set(df.columns)
     unexpected_columns = set(df.columns) - set(expected_columns)
 
@@ -68,12 +75,7 @@ for file in csv_files:
         print(f"Empty CSV file, skipping: {file.name}")
         continue
 
-    df = pd.read_csv(file, dtype=str)
-
-    if list(df.columns) != expected_columns:
-        print("Column mismatch, skipping:", file.name)
-        continue
-    # Remove personal information before loading into DuckDB
+    # Remove personal information before loading
     df = df.drop(columns=["CUST_NAME", "PHONE"])
 
     con.register("monthly_df", df)
@@ -82,28 +84,19 @@ for file in csv_files:
         con.execute("BEGIN TRANSACTION")
 
         con.execute("""
-    INSERT INTO raw_tickets (
-       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-       STATE, VIA, CUST_ID, PLAN,
-       source_file
-    )
-    SELECT
-       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-       STATE, VIA, CUST_ID, PLAN,
-       ?
-    FROM monthly_df
-""", [file.name])
+            INSERT INTO raw_tickets (
+                TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+                STATE, VIA, CUST_ID, PLAN, source_file
+            )
+            SELECT
+                TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+                STATE, VIA, CUST_ID, PLAN, ?
+            FROM monthly_df
+        """, [file.name])
 
         con.execute("""
-            INSERT INTO run_log
-            VALUES (?, ?, ?, ?, ?)
-        """, [
-            file.name,
-            len(df),
-            len(df),
-            0,
-            datetime.now()
-        ])
+            INSERT INTO run_log VALUES (?, ?, ?, ?, ?)
+        """, [file.name, len(df), len(df), 0, datetime.now()])
 
         con.execute("COMMIT")
         print("Loaded:", file.name, "Rows:", len(df))
