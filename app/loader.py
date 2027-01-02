@@ -54,8 +54,18 @@ for file in csv_files:
     ).fetchone()[0]
     check_cursor.close()
 
-    if already_loaded:
-        print("Already loaded, skipping:", file.name)
+        # Validate CSV structure before loading
+    missing_columns = set(expected_columns) - set(df.columns)
+    unexpected_columns = set(df.columns) - set(expected_columns)
+
+    if missing_columns or unexpected_columns:
+        print(f"Invalid CSV structure: {file.name}")
+        print("Missing columns:", sorted(missing_columns))
+        print("Unexpected columns:", sorted(unexpected_columns))
+        continue
+
+    if df.empty:
+        print(f"Empty CSV file, skipping: {file.name}")
         continue
 
     df = pd.read_csv(file, dtype=str)
