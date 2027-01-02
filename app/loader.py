@@ -70,6 +70,8 @@ for file in csv_files:
     if missing_columns:
         print("Missing columns, skipping:", file.name, missing_columns)
         continue
+    # Remove personal information before loading into DuckDB
+    df = df.drop(columns=["CUST_NAME", "PHONE"])
 
     rows_read = len(df)
 
@@ -91,6 +93,17 @@ for file in csv_files:
                 STATE, VIA, CUST_ID, PLAN, ?
             FROM monthly_df
         """, [file.name])
+    INSERT INTO raw_tickets (
+       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+       STATE, VIA, CUST_ID, PLAN,
+       source_file
+    )
+    SELECT
+       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+       STATE, VIA, CUST_ID, PLAN,
+       ?
+    FROM monthly_df
+""", [file.name])
 
         con.execute("""
             INSERT INTO run_log
