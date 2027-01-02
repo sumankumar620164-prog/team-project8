@@ -104,7 +104,6 @@ AND NOT EXISTS (
     WHERE r.source_file = cr.source_file
       AND r.row_number = cr.row_number
       AND r.reason_code = cr.reason_code
-)
 );
 """)
 
@@ -115,6 +114,11 @@ con.execute("""
         FROM rejects r
         WHERE r.source_file = run_log.source_file
     )
+""")
+
+con.execute("""
+    UPDATE run_log
+    SET rows_loaded = rows_read - rows_set_aside
 """)
 print("\nVALIDATION SUMMARY:")
 print(con.execute("""
