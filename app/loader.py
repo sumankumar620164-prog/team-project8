@@ -25,8 +25,6 @@ CREATE TABLE IF NOT EXISTS raw_tickets (
     AREA VARCHAR,
     STATE VARCHAR,
     VIA VARCHAR,
-    CUST_NAME VARCHAR,
-    PHONE VARCHAR,
     CUST_ID VARCHAR,
     PLAN VARCHAR,
     source_file VARCHAR
@@ -65,6 +63,8 @@ for file in csv_files:
     if list(df.columns) != expected_columns:
         print("Column mismatch, skipping:", file.name)
         continue
+    # Remove personal information before loading into DuckDB
+    df = df.drop(columns=["CUST_NAME", "PHONE"])
 
     con.register("monthly_df", df)
 
@@ -73,14 +73,14 @@ for file in csv_files:
 
         con.execute("""
     INSERT INTO raw_tickets (
-        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
-        source_file
+       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+       STATE, VIA, CUST_ID, PLAN,
+       source_file
     )
     SELECT
-        TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
-        STATE, VIA, CUST_NAME, PHONE, CUST_ID, PLAN,
-        ?
+       TICKET_ID, CREATED, CLOSED, ISSUE, AREA,
+       STATE, VIA, CUST_ID, PLAN,
+       ?
     FROM monthly_df
 """, [file.name])
 
